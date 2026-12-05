@@ -87,7 +87,7 @@ const widWithCustomConstructorArgs = new WebRTCIssueDetector({
   onNetworkScoresUpdated: (payload: NetworkScores) => {
     // your custom callback for networks score updates handling
   },
-  onStats: (payload: StatsReportItem[]) => {
+  onStats: (payload) => {
     // your custom callback for receiving parsed stats of every watched peer connection
   },
   ignoreSSRCList: [
