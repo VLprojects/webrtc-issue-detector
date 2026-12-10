@@ -83,6 +83,11 @@ class FrozenVideoTrackDetector extends BaseIssueDetector {
         const avgFreezeDurationMs = deltaFreezeCount > 0 ? deltaFreezesTimeMs / deltaFreezeCount : 0;
 
         const statsTimeDiff = videoStream.timestamp - prevStat.timestamp;
+        if (statsTimeDiff <= 0) {
+          // same or out-of-order stats sample, freeze percentage can't be calculated
+          return undefined;
+        }
+
         const frozenDurationPct = (deltaFreezesTimeMs / statsTimeDiff) * 100;
         if (frozenDurationPct > this.#frozenDurationThresholdPct) {
           return {
