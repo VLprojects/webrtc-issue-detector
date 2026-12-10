@@ -152,9 +152,21 @@ class NetworkScoresCalculator implements INetworkScoresCalculator {
     let rFactor = effectiveLatency < 160
       ? 93.2 - (effectiveLatency / 40)
       : 93.2 - (effectiveLatency - 120) / 10;
-    rFactor -= (packetsLoss * 2.5);
+    // packetsLost in RTCP may decrease (e.g. duplicates), so the loss delta can be negative
+    rFactor -= (Math.max(0, packetsLoss) * 2.5);
+
+    // ITU-T G.107: the cubic R→MOS polynomial is only valid for 0 < R < 100.
+    // Outside that range it rebounds (R < 0 yields MOS up to 5), so clamp explicitly.
+    if (rFactor <= 0) {
+      return 1;
+    }
+
+    if (rFactor >= 100) {
+      return 4.5;
+    }
+
     const mos = 1 + (0.035) * rFactor + (0.000007) * rFactor * (rFactor - 60) * (100 - rFactor);
-    return Math.max(0, Math.min(5, mos));
+    return Math.max(1, Math.min(4.5, mos));
   }
 }
 
