@@ -5,7 +5,12 @@ import { expect } from 'chai';
 import RTCStatsParser from '../../src/parser/RTCStatsParser';
 import createLogger from '../../src/utils/logger';
 import { ConnectionInfo, Logger } from '../../src';
-import { createPeerConnectionFake, createOutboundAudioRtcStatsReport, createMediaStreamTrack, createRTCRtpSender } from '../utils/rtc';
+import {
+  createPeerConnectionFake,
+  createOutboundAudioRtcStatsReport,
+  createMediaStreamTrack,
+  createRTCRtpSender,
+} from '../utils/rtc';
 
 interface CreateParserTestPayload {
   logger?: Logger;
