@@ -17,7 +17,7 @@ class OutboundNetworkIssueDetector extends BaseIssueDetector {
   readonly #highJitterThreshold: number;
 
   constructor(params: OutboundNetworkIssueDetectorParams = {}) {
-    super();
+    super(params);
     this.#highPacketLossThresholdPct = params.highPacketLossThresholdPct ?? 5;
     this.#highJitterThreshold = params.highJitterThreshold ?? 200;
   }
@@ -67,7 +67,7 @@ class OutboundNetworkIssueDetector extends BaseIssueDetector {
 
     const rtt = (1e3 * data.connection.currentRoundTripTime) || 0;
     const { sumJitter } = rtpNetworkStats;
-    const avgJitter = sumJitter / remoteInboundRTPStreamsStats.length;
+    const avgJitter = (1e3 * sumJitter) / remoteInboundRTPStreamsStats.length;
 
     const deltaPacketSent = packetsSent - lastPacketsSent;
     const deltaPacketLost = rtpNetworkStats.packetsLost - rtpNetworkStats.lastPacketsLost;
@@ -79,7 +79,7 @@ class OutboundNetworkIssueDetector extends BaseIssueDetector {
     const isHighPacketsLoss = packetLossPct > this.#highPacketLossThresholdPct;
     const isHighJitter = avgJitter >= this.#highJitterThreshold;
     const isNetworkMediaLatencyIssue = isHighPacketsLoss && isHighJitter;
-    const isNetworkIssue = (!isHighPacketsLoss && isHighJitter) || isHighJitter || isHighPacketsLoss;
+    const isNetworkIssue = isHighJitter || isHighPacketsLoss;
 
     const statsSample = {
       rtt,

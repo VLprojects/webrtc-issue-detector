@@ -6,7 +6,7 @@ import {
   WebRTCStatsParsed,
   NetworkQualityStatsSample,
 } from './types';
-import { scheduleTask } from './utils/tasks';
+import { createTaskScheduler } from './utils/tasks';
 import { CLEANUP_PREV_STATS_TTL_MS } from './utils/constants';
 
 type MosCalculatorResult = {
@@ -17,13 +17,15 @@ type MosCalculatorResult = {
 class NetworkScoresCalculator implements INetworkScoresCalculator {
   #lastProcessedStats: { [connectionId: string]: WebRTCStatsParsed } = {};
 
+  readonly #scheduleTask = createTaskScheduler();
+
   calculate(data: WebRTCStatsParsed): NetworkScores {
     const { connection: { id: connectionId } } = data;
     const { mos: outbound, stats: outboundStatsSample } = this.calculateOutboundScore(data) || {};
     const { mos: inbound, stats: inboundStatsSample } = this.calculateInboundScore(data) || {};
     this.#lastProcessedStats[connectionId] = data;
 
-    scheduleTask({
+    this.#scheduleTask({
       taskId: connectionId,
       delayMs: CLEANUP_PREV_STATS_TTL_MS,
       callback: () => (delete this.#lastProcessedStats[connectionId]),
@@ -80,7 +82,7 @@ class NetworkScoresCalculator implements INetworkScoresCalculator {
 
     const rtt = (1e3 * data.connection.currentRoundTripTime) || 0;
     const { sumJitter } = rtpNetworkStats;
-    const avgJitter = sumJitter / remoteInboundRTPStreamsStats.length;
+    const avgJitter = (1e3 * sumJitter) / remoteInboundRTPStreamsStats.length;
 
     const deltaPacketSent = packetsSent - lastPacketsSent;
     const deltaPacketLost = rtpNetworkStats.packetsLost - rtpNetworkStats.lastPacketsLost;
@@ -126,7 +128,7 @@ class NetworkScoresCalculator implements INetworkScoresCalculator {
 
     const rtt = (1e3 * data.connection.currentRoundTripTime) || 0;
     const { sumJitter } = rtpNetworkStats;
-    const avgJitter = sumJitter / inboundRTPStreamsStats.length;
+    const avgJitter = (1e3 * sumJitter) / inboundRTPStreamsStats.length;
 
     const deltaPacketReceived = packetsReceived - lastPacketsReceived;
     const deltaPacketLost = rtpNetworkStats.packetsLost - rtpNetworkStats.lastPacketsLost;
@@ -149,9 +151,22 @@ class NetworkScoresCalculator implements INetworkScoresCalculator {
     const effectiveLatency = rtt + (avgJitter * 2) + 10;
     let rFactor = effectiveLatency < 160
       ? 93.2 - (effectiveLatency / 40)
-      : 93.2 - (effectiveLatency / 120) - 10;
-    rFactor -= (packetsLoss * 2.5);
-    return 1 + (0.035) * rFactor + (0.000007) * rFactor * (rFactor - 60) * (100 - rFactor);
+      : 93.2 - (effectiveLatency - 120) / 10;
+    // packetsLost in RTCP may decrease (e.g. duplicates), so the loss delta can be negative
+    rFactor -= (Math.max(0, packetsLoss) * 2.5);
+
+    // ITU-T G.107: the cubic R→MOS polynomial is only valid for 0 < R < 100.
+    // Outside that range it rebounds (R < 0 yields MOS up to 5), so clamp explicitly.
+    if (rFactor <= 0) {
+      return 1;
+    }
+
+    if (rFactor >= 100) {
+      return 4.5;
+    }
+
+    const mos = 1 + (0.035) * rFactor + (0.000007) * rFactor * (rFactor - 60) * (100 - rFactor);
+    return Math.max(1, Math.min(4.5, mos));
   }
 }
 

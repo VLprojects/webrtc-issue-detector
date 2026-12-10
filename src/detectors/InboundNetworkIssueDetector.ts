@@ -23,7 +23,7 @@ class InboundNetworkIssueDetector extends BaseIssueDetector {
   readonly #highRttThresholdMs: number;
 
   constructor(params: InboundNetworkIssueDetectorParams = {}) {
-    super();
+    super(params);
     this.#highPacketLossThresholdPct = params.highPacketLossThresholdPct ?? 5;
     this.#highJitterThreshold = params.highJitterThreshold ?? 200;
     this.#highJitterBufferDelayThresholdMs = params.highJitterBufferDelayThresholdMs ?? 500;
@@ -74,7 +74,7 @@ class InboundNetworkIssueDetector extends BaseIssueDetector {
 
     const rtt = (1e3 * data.connection.currentRoundTripTime) || 0;
     const { sumJitter, sumJitterBufferDelayMs } = rtpNetworkStats;
-    const avgJitter = sumJitter / inboundRTPStreamsStats.length;
+    const avgJitter = (1e3 * sumJitter) / inboundRTPStreamsStats.length;
     const avgJitterBufferDelay = sumJitterBufferDelayMs / inboundRTPStreamsStats.length;
 
     const deltaPacketReceived = packetsReceived - lastPacketsReceived;

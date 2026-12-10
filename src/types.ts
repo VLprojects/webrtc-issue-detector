@@ -57,6 +57,11 @@ export type WebRTCIssueDetectorConstructorParams = {
   onNetworkScoresUpdated?: (payload: NetworkScores) => void,
   onStats?: (payload: StatsReportItem[]) => void,
   ignoreSSRCList?: number[],
+  /**
+   * Poll outbound audio senders via getStats() even when MediaStreamTrack.enabled is false.
+   * @default false
+   */
+  includeDisabledAudioSenders?: boolean,
   getStatsInterval?: number,
   autoAddPeerConnections?: boolean,
 };
@@ -292,6 +297,8 @@ export type ParsedOutboundVideoStreamStats = {
   headerBytesSent: number,
   hugeFramesSent: number,
   id: string,
+  mid: string;
+  active: boolean;
   keyFramesEncoded: number,
   kind: string,
   mediaSourceId: string,
